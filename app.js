@@ -1,4 +1,4 @@
-/* Orbit. Parts: 1 helpers, 2 sign-in, 3 data, 4 screens, 5 editing, 6 galaxy. */
+/* My Line Map. Parts: 1 helpers, 2 sign-in, 3 data, 4 map, 5 editing. */
 (() => {
 if (window.top !== window.self && !window.ORBIT_DEMO) return;   // refuse to run inside another site's frame
 
@@ -10,7 +10,7 @@ let toastTimer;
 const toast = m => { $('toast').textContent = m; $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3500); };
 
 const demo = window.ORBIT_DEMO;
-let sb, factorId, cats = [], apps = [], current = null, editing = null;
+let sb, factorId, cats = [], apps = [], editing = null, editMode = false, only = null, trains = [], first = true;
 
 /* 2. sign-in: password, then authenticator code. Session is kept in memory only. */
 const gateError = m => $('gateErr').textContent = m || '';
@@ -21,7 +21,7 @@ async function afterPassword() {
   if (ready) factorId = ready.id;
   else {
     for (const f of data.all.filter(f => f.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: f.id });
-    const r = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Orbit' });
+    const r = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'LineMap' });
     if (r.error) return gateError(r.error.message);
     factorId = r.data.id;
     $('qr').src = r.data.totp.qr_code; $('secret').textContent = r.data.totp.secret; $('enrol').hidden = false;
@@ -86,53 +86,133 @@ const opened = a => {
 };
 function link(a, node) { node.href = a.url; node.target = '_blank'; node.rel = 'noopener noreferrer'; node.addEventListener('click', () => opened(a)); return node; }
 
-/* 4. screens */
-function render() { renderChips(); renderDock(); renderPanel(); galaxy.set(cats, apps); }
-function renderChips() {
-  $('chips').replaceChildren(...cats.map(c => {
-    const b = el('button', 'chip' + (current === c.id ? ' on' : ''), `${c.name} · ${apps.filter(a => a.category_id === c.id).length}`);
-    b.style.setProperty('--c', c.color); b.onclick = () => open(c.id); return b;
+/* 4. the map */
+const NS = 'http://www.w3.org/2000/svg';
+const mk = (t, a, p, x) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); if (x != null) n.textContent = x; p && p.append(n); return n; };
+const codes = { 'Business Line': 'BIZ', 'Adam Line': 'ADM', 'Ammar Line': 'AMR', 'Family Line': 'FAM', 'Ventures Line': 'LAB', 'Kuliah Line': 'KUL' };
+const code = c => codes[c.name] || c.name.replace(/[^a-z0-9]/gi, '').slice(0, 3).toUpperCase();
+const stopsOf = c => apps.filter(a => a.category_id === c.id).sort((x, y) => x.sort - y.sort || x.name.localeCompare(y.name));
+let typer;
+function board(msg, right) {
+  clearInterval(typer); let i = 0; $('now').textContent = ''; $('side').textContent = right || '';
+  typer = setInterval(() => { $('now').textContent = msg.slice(0, ++i); if (i >= msg.length) clearInterval(typer); }, 18);
+}
+const idleBoard = () => board('Welcome aboard. Pick a station.', apps.filter(a => safeUrl(a.url)).length + ' stations open');
+function ride(a) {
+  if (editMode || !safeUrl(a.url)) return edit(a);
+  window.open(a.url, '_blank', 'noopener,noreferrer'); opened(a);
+}
+function wrap(n) {
+  if (n.length <= 13) return [n];
+  const w = n.split(' '); let top = '';
+  while (w.length > 1 && (top + ' ' + w[0]).trim().length <= Math.ceil(n.length / 2) + 2) top = (top + ' ' + w.shift()).trim();
+  const out = top ? [top, w.join(' ')] : [n];
+  return out.map(s => s.length > 18 ? s.slice(0, 17) + '…' : s);
+}
+function drawMap() {
+  const map = $('map'); map.replaceChildren(); trains = [];
+  const PER = 11, X0 = 300, GAP = 104, ROW = 100;
+  let top = 80;
+  const rows = cats.map(c => { const s = stopsOf(c), n = Math.max(1, Math.ceil(s.length / PER)), y = top; top += (n - 1) * ROW + 118; return { c, s, n, y }; });
+  const height = top - 40, HY = (80 + height - 40) / 2;
+  map.setAttribute('viewBox', `20 0 1420 ${height}`);
+  rows.forEach(({ c, s, n, y }, li) => {
+    const g = mk('g', { class: 'line' }, map); g.dataset.id = c.id;
+    const off = (li - (cats.length - 1) / 2) * 13, bend = Math.abs(y - HY - off);
+    const at = i => { const row = Math.floor(i / PER), col = i % PER; return { x: X0 + GAP * (row % 2 ? PER - 1 - col : col), y: y + row * ROW }; };
+    let d = `M90 ${HY + off} H${Math.max(100, 270 - bend)} L270 ${y}`;
+    for (let r = 0; r < n; r++) {
+      const last = r === n - 1, count = last ? s.length - r * PER : PER, endX = at(r * PER + Math.max(count, 1) - 1).x;
+      if (last) d += ` H${endX + (r % 2 ? -16 : 16)}`;
+      else { const edge = r % 2 ? X0 - 24 : X0 + GAP * (PER - 1) + 24; d += ` H${edge} V${y + (r + 1) * ROW}`; }
+    }
+    const track = mk('path', { d, stroke: c.color, class: 'track', pathLength: 1 }, g);
+    track.style.animationDelay = li * 0.15 + 's';
+    const title = mk('text', { x: 285, y: y - 50, fill: c.color, class: 'title' }, g, c.name.toUpperCase());
+    title.onclick = () => editMode && editLine(c);
+    s.forEach((a, i) => {
+      const p = at(i), st = mk('g', { class: 'st' + (safeUrl(a.url) ? '' : ' none'), tabindex: 0, role: 'link', 'aria-label': a.name }, g);
+      st.dataset.app = a.id;
+      mk('rect', { x: p.x - 26, y: p.y - 22, width: 52, height: 44, fill: 'transparent' }, st);
+      mk('circle', { cx: p.x, cy: p.y, r: 10 }, st);
+      const lines = wrap(a.name), up = i % 2, t = mk('text', {}, st);
+      lines.forEach((w, k) => mk('tspan', { x: p.x, y: up ? p.y - 18 - (lines.length - 1 - k) * 14 : p.y + 29 + k * 14 }, t, w));
+      st.onmouseenter = st.onfocus = () => board((editMode ? 'Edit: ' : 'Next stop: ') + a.name, `${code(c)}${i + 1} · ${c.name}`);
+      st.onclick = () => ride(a);
+      st.onkeydown = e => { if (e.key === 'Enter') ride(a); };
+    });
+    const train = mk('rect', { width: 26, height: 12, rx: 6, fill: '#16181d', class: 'train' }, g);
+    trains.push({ train, track, len: track.getTotalLength(), v: 60 + (li % 6) * 9, o: li * 170 });
+  });
+  const h = cats.length * 13 + 38;
+  mk('rect', { x: 62, y: HY - h / 2, width: 56, height: h, rx: 28, fill: '#fff', stroke: '#16181d', 'stroke-width': 5 }, map);
+  mk('text', { x: 90, y: HY + h / 2 + 26, 'text-anchor': 'middle', 'font-weight': 800, 'font-size': 15 }, map, 'HOME');
+  if (first) { first = false; map.classList.add('intro'); setTimeout(() => map.classList.remove('intro'), 3200); }
+}
+function drawStrips() {
+  $('strips').replaceChildren(...cats.map(c => {
+    const sec = el('section'); sec.dataset.id = c.id; sec.style.setProperty('--c', c.color);
+    const h = el('h2', '', c.name); h.onclick = () => editMode && editLine(c); sec.append(h);
+    stopsOf(c).forEach(a => {
+      const b = el('button', 'stop' + (safeUrl(a.url) ? '' : ' none'), safeUrl(a.url) ? a.name : a.name + ' (add link)');
+      b.dataset.app = a.id; b.onclick = () => ride(a); sec.append(b);
+    });
+    return sec;
+  }));
+}
+function filter() {
+  const q = $('search').value.trim().toLowerCase(); let n = 0;
+  apps.forEach(a => {
+    const line = cats.find(c => c.id === a.category_id)?.name || '';
+    const hit = !q || `${a.name} ${a.note || ''} ${line}`.toLowerCase().includes(q); n += hit;
+    document.querySelectorAll(`[data-app="${a.id}"]`).forEach(x => { x.classList.toggle('dim', !hit); x.classList.toggle('hit', !!q && hit); });
+  });
+  document.querySelectorAll('.line, #strips section').forEach(x => x.classList.toggle('dim', !!only && x.dataset.id !== only));
+  if (q) board(`${n} station${n === 1 ? '' : 's'} found`, 'Enter to ride'); else idleBoard();
+}
+function drawKeys() {
+  $('keys').replaceChildren(...cats.map(c => {
+    const b = el('button', only && only !== c.id ? 'off' : '', `${code(c)}  ${c.name}`); b.style.background = c.color;
+    b.onclick = () => { only = only === c.id ? null : c.id; drawKeys(); filter(); }; return b;
   }));
 }
 function renderDock() {
   const fav = apps.filter(a => a.favourite && safeUrl(a.url));
-  const recent = apps.filter(a => !a.favourite && a.last_opened && safeUrl(a.url)).sort((x, y) => y.last_opened.localeCompare(x.last_opened)).slice(0, 4);
+  const recent = apps.filter(a => !a.favourite && a.last_opened && safeUrl(a.url)).sort((x, y) => y.last_opened.localeCompare(x.last_opened)).slice(0, 3);
   $('dock').replaceChildren(...[...fav, ...recent].map(a => link(a, el('a', '', (a.favourite ? '★ ' : '↺ ') + a.name))));
 }
-function card(a, i) {
-  const cat = cats.find(c => c.id === a.category_id) || {};
-  const box = el('div', 'card'); box.style.setProperty('--c', cat.color || '#8b7bff'); box.style.animationDelay = Math.min(i * 45, 500) + 'ms';
-  const body = safeUrl(a.url) ? link(a, el('a')) : el('button', 'empty');
-  body.append(el('b', '', a.name), el('span', '', a.note || ''), el('span', '', safeUrl(a.url) ? new URL(a.url).hostname + ' ↗' : '+ Add link'));
-  if (!safeUrl(a.url)) body.onclick = () => edit(a);
-  const pen = el('button', 'edit', '✎'); pen.setAttribute('aria-label', 'Edit ' + a.name); pen.onclick = () => edit(a);
-  box.onpointermove = e => {
-    const r = box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    box.style.setProperty('--mx', x * 100 + '%'); box.style.setProperty('--my', y * 100 + '%');
-    box.style.setProperty('--rx', (0.5 - y) * 10 + 'deg'); box.style.setProperty('--ry', (x - 0.5) * 10 + 'deg');
-  };
-  box.onpointerleave = () => ['--rx', '--ry'].forEach(p => box.style.removeProperty(p));
-  box.append(body, pen); return box;
+function render() { drawKeys(); renderDock(); drawMap(); drawStrips(); filter(); }
+function run(t) {
+  trains.forEach(o => {
+    const c = (t / 1000 * o.v + o.o) % (2 * o.len), p = o.track.getPointAtLength(c > o.len ? 2 * o.len - c : c);
+    o.train.setAttribute('x', p.x - 13); o.train.setAttribute('y', p.y - 6);
+  });
+  requestAnimationFrame(run);
 }
-function renderPanel() {
-  const q = $('search').value.trim().toLowerCase();
-  const cat = cats.find(c => c.id === current);
-  if (!q && !cat) { $('panel').hidden = true; return; }
-  const list = q ? apps.filter(a => (a.name + ' ' + (a.note || '') + ' ' + (cats.find(c => c.id === a.category_id)?.name || '')).toLowerCase().includes(q))
-                 : apps.filter(a => a.category_id === cat.id);
-  $('ptitle').textContent = q ? `${list.length} found` : cat.name;
-  $('panel').style.setProperty('--c', q ? '#8b7bff' : cat.color);
-  $('cards').replaceChildren(...(list.length ? list.map(card) : [el('p', 'muted', 'Nothing here yet. Use + Add app.')]));
-  $('panel').hidden = false;
+requestAnimationFrame(run);
+async function editLine(c) {
+  const name = prompt('Rename this line. To remove an empty line, clear the box and press OK.', c.name);
+  if (name === null) return;
+  if (name.trim()) return save('hub_categories', { name: name.trim().slice(0, 40) }, c.id);
+  if (stopsOf(c).length) return toast('Move or delete its stations first');
+  if (demo) cats = cats.filter(x => x.id !== c.id);
+  else { const { error } = await sb.from('hub_categories').delete().eq('id', c.id); if (error) return toast(error.message); await load(); }
+  if (only === c.id) only = null;
+  render();
 }
-function open(id) { current = id; $('search').value = ''; renderChips(); renderPanel(); galaxy.focus(id); }
-$('search').oninput = renderPanel;
-$('search').onkeydown = e => { if (e.key === 'Enter') $('cards').querySelector('a')?.click(); };
-$('pclose').onclick = $('home').onclick = () => open(null);
+$('editBtn').onclick = () => {
+  editMode = !editMode; document.body.classList.toggle('editing', editMode); $('editBtn').setAttribute('aria-pressed', editMode);
+  board(editMode ? 'Edit mode: pick a station or line name' : 'Edit mode off');
+};
+$('search').oninput = filter;
+$('search').onkeydown = e => {
+  if (e.key !== 'Enter' || !$('search').value.trim()) return;
+  const a = apps.find(a => safeUrl(a.url) && document.querySelector(`[data-app="${a.id}"].hit`)); if (a) ride(a);
+};
 addEventListener('keydown', e => {
   if ($('deck').hidden || $('editor').open) return;
   if ((e.key === '/' && document.activeElement !== $('search')) || ((e.ctrlKey || e.metaKey) && e.key === 'k')) { e.preventDefault(); $('search').focus(); }
-  if (e.key === 'Escape') { $('menu').hidden = true; open(null); }
+  if (e.key === 'Escape') { $('menu').hidden = true; $('search').value = ''; only = null; drawKeys(); filter(); }
 });
 
 /* 5. editing and backups */
@@ -141,7 +221,7 @@ function edit(a) {
   $('etitle').textContent = a ? 'Edit app' : 'Add app';
   $('fName').value = a?.name || ''; $('fUrl').value = a?.url || ''; $('fNote').value = a?.note || ''; $('fFav').checked = !!a?.favourite;
   $('fCat').replaceChildren(...cats.map(c => { const o = el('option', '', c.name); o.value = c.id; return o; }));
-  $('fCat').value = a?.category_id || current || cats[0].id;
+  $('fCat').value = a?.category_id || only || cats[0].id;
   $('fDelete').hidden = !a;
   $('editor').showModal();
 }
@@ -155,7 +235,7 @@ $('editForm').onsubmit = async e => {
   if (ok) { $('editor').close(); toast('Saved'); }
 };
 $('fDelete').onclick = async () => {
-  if (!confirm(`Remove "${editing.name}" from Orbit? The app itself is not deleted.`)) return;
+  if (!confirm(`Remove "${editing.name}" from your map? The app itself is not deleted.`)) return;
   if (demo) apps = apps.filter(x => x.id !== editing.id);
   else {
     const { error } = await sb.from('hub_apps').delete().eq('id', editing.id);
@@ -171,13 +251,13 @@ $('menu').onclick = async e => {
   if (act === 'out') lock();
   if (act === 'all' && confirm('Sign out on every device?')) lock('global');
   if (act === 'cat') {
-    const name = prompt('Name of the new category'); if (!name?.trim()) return;
-    const colours = ['#ff7a59', '#37d6a0', '#ffd166', '#5fa8ff', '#e879f9', '#22d3ee'];
+    const name = prompt('Name of the new line'); if (!name?.trim()) return;
+    const colours = ['#9b5d33', '#d6336c', '#5c940d', '#364fc7', '#b08900', '#495057'];
     save('hub_categories', { name: name.trim().slice(0, 40), color: colours[cats.length % colours.length], sort: cats.length + 1 });
   }
   if (act === 'export') {
     const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ cats, apps }, null, 2)], { type: 'application/json' }));
-    a.download = 'orbit-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); URL.revokeObjectURL(a.href);
+    a.download = 'linemap-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); URL.revokeObjectURL(a.href);
   }
   if (act === 'import') $('file').click();
 };
@@ -192,80 +272,6 @@ $('file').onchange = async () => {
   } catch (err) { toast('Could not restore: ' + err.message); }
   finally { $('file').value = ''; }
 };
-
-/* 6. galaxy: a small 3D scene drawn on the canvas */
-const galaxy = (() => {
-  const cv = $('sky'), g = cv.getContext('2d');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W, H, planets = [], focusId = null, hover = null, t = 0, spin = 0, drag = null, moved = 0;
-  const cam = { x: 0, y: 0, z: 1 }, mouse = { x: 0, y: 0 };
-  const stars = Array.from({ length: innerWidth < 700 ? 260 : 620 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, d: Math.random(), p: Math.random() * 6 }));
-  const size = () => { const r = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * r; cv.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); };
-  addEventListener('resize', size); size();
-  const glow = (x, y, r, color, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, color); gr.addColorStop(1, 'transparent'); g.globalAlpha = a; g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1; };
-
-  function frame() {
-    if (!still) t += 0.004;
-    g.fillStyle = '#05060f'; g.fillRect(0, 0, W, H);
-    glow(W * 0.2, H * 0.25, W * 0.5, '#3b1d8f', 0.22); glow(W * 0.85, H * 0.8, W * 0.5, '#06566e', 0.22);
-    for (const s of stars) {
-      const x = ((s.x + 1) / 2 * W + mouse.x * s.d * 30 + t * s.d * 40) % W, y = (s.y + 1) / 2 * H + mouse.y * s.d * 30;
-      g.globalAlpha = 0.25 + 0.6 * s.d * (0.6 + 0.4 * Math.sin(t * 8 + s.p)); g.fillStyle = '#dfe6ff'; g.fillRect(x, y, s.d * 1.8, s.d * 1.8);
-    }
-    g.globalAlpha = 1;
-    if (planets.length) {
-      const small = W < 700, R = Math.min(W * 0.43, H * 0.62), tilt = small ? 0.9 : 0.46, cy = H * (small ? 0.5 : 0.54);
-      for (const p of planets) {
-        const a = p.a + spin + t * p.speed, depth = Math.sin(a) * p.r;
-        p.s = 1 + depth * 0.28; p.wx = Math.cos(a) * p.r * R * (small ? 0.88 : 1); p.wy = depth * R * tilt;
-      }
-      const f = planets.find(p => p.id === focusId);
-      const tz = f ? (small ? 1.35 : 1.75) : 1;
-      cam.x += ((f ? f.wx + (small ? 0 : W * 0.14) : 0) - cam.x) * 0.06;
-      cam.y += ((f ? f.wy + (small ? H * 0.17 / tz : 0) : 0) - cam.y) * 0.06;
-      cam.z += (tz - cam.z) * 0.06;
-      const px = x => W / 2 + (x - cam.x) * cam.z + mouse.x * 14, py = y => cy + (y - cam.y) * cam.z + mouse.y * 10;
-      g.strokeStyle = 'rgba(160,170,255,.13)'; g.lineWidth = 1;
-      for (const p of planets) { g.beginPath(); g.ellipse(px(0), py(0), p.r * R * cam.z * (small ? 0.88 : 1), p.r * R * tilt * cam.z, 0, 0, 7); g.stroke(); }
-      const sun = () => { const x = px(0), y = py(0), k = cam.z * (1 + Math.sin(t * 9) * 0.04); glow(x, y, 120 * k, '#8b7bff', 0.55); glow(x, y, 46 * k, '#ffffff', 0.9); };
-      let drawnSun = false;
-      for (const p of [...planets].sort((a, b) => a.wy - b.wy)) {
-        if (!drawnSun && p.wy > 0) { sun(); drawnSun = true; }
-        const x = px(p.wx), y = py(p.wy), rad = (small ? 13 : 19) * p.s * cam.z * (hover === p || p.id === focusId ? 1.25 : 1);
-        p.x = x; p.y = y; p.rad = rad;
-        glow(x, y, rad * 3, p.color, hover === p ? 0.7 : 0.4);
-        const gr = g.createRadialGradient(x - rad * 0.4, y - rad * 0.4, rad * 0.1, x, y, rad);
-        gr.addColorStop(0, '#fff'); gr.addColorStop(0.28, p.color); gr.addColorStop(1, '#0b0c1e');
-        g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
-        for (let i = 0; i < p.moons; i++) {
-          const m = t * 3 + i * 6.283 / p.moons;
-          g.fillStyle = p.color; g.beginPath(); g.arc(x + Math.cos(m) * rad * 1.8, y + Math.sin(m) * rad * 0.65, 2.1 * cam.z, 0, 7); g.fill();
-        }
-        g.textAlign = 'center'; g.fillStyle = '#eef1ff'; g.font = `500 ${Math.round((small ? 11 : 13) * Math.max(0.9, p.s))}px "Segoe UI",system-ui,sans-serif`;
-        g.fillText(p.name, x, y + rad + 18);
-      }
-      if (!drawnSun) sun();
-    }
-    requestAnimationFrame(frame);
-  }
-  const hit = e => planets.find(p => Math.hypot(e.clientX - p.x, e.clientY - p.y) < Math.max(p.rad * 1.6, 26));
-  cv.onpointerdown = e => { drag = e.clientX; moved = 0; };
-  cv.onpointermove = e => {
-    mouse.x = e.clientX / W - 0.5; mouse.y = e.clientY / H - 0.5;
-    if (drag !== null) { const d = e.clientX - drag; spin += d * 0.004; moved += Math.abs(d); drag = e.clientX; }
-    hover = hit(e); cv.style.cursor = hover ? 'pointer' : 'grab';
-  };
-  cv.onpointerup = e => { drag = null; if (moved < 6 && !$('deck').hidden) { const p = hit(e); open(p ? p.id : null); } };
-  cv.onpointercancel = () => drag = null;
-  frame();
-  return {
-    set(c, a) {
-      planets = c.map((x, i) => ({ id: x.id, name: x.name, color: x.color, moons: Math.min(a.filter(q => q.category_id === x.id).length, 9),
-        r: [0.46, 0.73, 1][i % 3], a: i * 2.399, speed: [0.22, 0.15, 0.1][i % 3], x: 0, y: 0, rad: 0, s: 1 }));
-    },
-    focus(id) { focusId = id; }
-  };
-})();
 
 /* start */
 if (demo) { cats = demo.cats; apps = demo.apps; $('gate').hidden = true; $('deck').hidden = false; render(); }
