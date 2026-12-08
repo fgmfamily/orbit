@@ -1,0 +1,72 @@
+:root{--bg:#05060f;--ink:#eef1ff;--mut:#8d93b8;--line:rgba(255,255,255,.12);--accent:#8b7bff}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;overflow:hidden}
+#sky{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+button,input,select{font:inherit;color:inherit;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);padding:10px 14px;outline:none}
+button{cursor:pointer;transition:transform .18s,background .18s,box-shadow .25s}
+button:hover{background:rgba(255,255,255,.12);transform:translateY(-1px)}
+:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+.primary{background:linear-gradient(120deg,#7a5cff,#23c4ff);border:0;font-weight:600}
+.primary:hover{background:linear-gradient(120deg,#8d72ff,#46d0ff);box-shadow:0 8px 30px rgba(90,120,255,.5)}
+.danger{color:#ff8a9a;margin-right:auto}
+select option{background:#12142a}
+.glass{background:rgba(14,16,36,.66);backdrop-filter:blur(22px) saturate(160%);border:1px solid var(--line);border-radius:24px;box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+.muted{color:var(--mut)}.small{font-size:12px}.err{color:#ff8a9a;min-height:1.5em;margin-top:8px}
+.logo{font-weight:200;letter-spacing:.55em;font-size:34px;background:linear-gradient(90deg,#fff,#a99bff,#5fe0ff,#fff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 8s linear infinite}
+@keyframes shine{to{background-position:300% 0}}
+#gate{position:fixed;inset:0;display:grid;place-items:center;padding:20px;overflow:auto;transition:opacity .9s,transform .9s}
+#gate.open{opacity:0;transform:scale(1.7);pointer-events:none}
+.gatebox{position:relative;width:min(370px,100%);padding:34px 28px;text-align:center}
+.gatebox form{display:grid;gap:12px;margin-top:20px}
+#qr{background:#fff;border-radius:14px;padding:8px;margin:0 auto}
+code{display:block;word-break:break-all;font-size:12px;user-select:all}
+.rings i{position:absolute;left:50%;top:50%;border-radius:50%;border:1px solid transparent;border-top-color:#8b7bff;border-bottom-color:rgba(95,224,255,.5);animation:spin 14s linear infinite;translate:-50% -50%}
+.rings i:nth-child(1){width:520px;height:520px}
+.rings i:nth-child(2){width:660px;height:660px;animation-duration:22s;animation-direction:reverse}
+.rings i:nth-child(3){width:820px;height:820px;animation-duration:34s}
+@keyframes spin{to{rotate:360deg}}
+#deck{position:fixed;inset:0;pointer-events:none;animation:rise 1s both}
+#deck>*{pointer-events:auto}
+@keyframes rise{from{opacity:0;transform:scale(.94)}}
+header{display:flex;gap:12px;align-items:center;padding:16px 20px}
+.logo.mini{font-size:19px;border:0;padding:0}
+#search{flex:1;max-width:420px;margin:0 auto;min-width:0}
+header nav{display:flex;gap:8px}
+#menu{position:absolute;right:20px;top:68px;display:grid;padding:8px;z-index:5}
+#menu button{border:0;background:none;text-align:left}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:0 20px 8px;justify-content:safe center;scrollbar-width:none}
+.chip{white-space:nowrap;font-size:13px;padding:6px 13px;border-radius:99px}
+.chip.on{border-color:var(--c);box-shadow:0 0 18px -4px var(--c)}
+.chip::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:7px}
+#dock{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:8px;overflow-x:auto;padding:4px 20px;justify-content:safe center}
+#dock a{white-space:nowrap;color:var(--ink);text-decoration:none;font-size:13px;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:rgba(14,16,36,.7);transition:transform .2s}
+#dock a:hover{transform:translateY(-5px) scale(1.06)}
+#panel{position:absolute;top:122px;bottom:70px;right:20px;width:min(520px,calc(100% - 40px));display:flex;flex-direction:column;padding:20px;animation:slide .55s cubic-bezier(.2,.9,.2,1) both;border-top:2px solid var(--c,var(--accent))}
+@keyframes slide{from{opacity:0;transform:translateX(60px) rotateY(-12deg)}}
+.phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.phead h2{font-weight:300;letter-spacing:.08em}
+#cards{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;align-content:start;perspective:900px;padding:4px}
+.card{position:relative;border:1px solid var(--line);border-radius:18px;background:radial-gradient(220px circle at var(--mx,50%) var(--my,0%),color-mix(in srgb,var(--c) 32%,transparent),rgba(255,255,255,.03) 70%);transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .2s,border-color .2s;animation:pop .5s both}
+.card:hover{border-color:var(--c)}
+@keyframes pop{from{opacity:0;translate:0 24px}}
+.card a,.card .empty{display:block;padding:16px;color:var(--ink);text-decoration:none;min-height:112px;text-align:left;width:100%;border:0;background:none}
+.card b{display:block;font-weight:600;padding-right:26px}
+.card span{display:block;font-size:12px;color:var(--mut);margin-top:4px;overflow-wrap:anywhere}
+.card .empty{border:1px dashed var(--line);opacity:.65}
+.card .edit{position:absolute;top:8px;right:8px;padding:2px 8px;border:0}
+dialog{margin:auto;width:min(420px,94vw);background:#10122a;color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:24px}
+dialog::backdrop{background:rgba(2,3,10,.75);backdrop-filter:blur(6px)}
+dialog form{display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+label.row{display:flex;gap:8px;align-items:center}
+.actions{display:flex;gap:8px;justify-content:flex-end}
+#toast{position:fixed;left:50%;bottom:84px;translate:-50% 0;background:#1b1e3d;border:1px solid var(--line);padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:92vw}
+#toast.show{opacity:1}
+@media(max-width:700px){
+  header{flex-wrap:wrap;justify-content:space-between;padding:12px}
+  #search{order:3;flex-basis:100%;max-width:none}
+  #chips{padding:0 12px 8px;justify-content:flex-start}
+  #panel{top:auto;height:62%;left:8px;right:8px;width:auto;bottom:64px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

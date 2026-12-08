@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Orbit</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<section id="gate">
+  <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="glass gatebox">
+    <h1 class="logo">ORBIT</h1>
+    <p id="gatehint" class="muted">Private command deck</p>
+    <form id="loginForm">
+      <input id="email" type="email" placeholder="Email" autocomplete="username" required>
+      <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+      <button class="primary">Unlock</button>
+    </form>
+    <form id="mfaForm" hidden>
+      <div id="enrol" hidden>
+        <img id="qr" alt="QR code for your authenticator app" width="180" height="180">
+        <p class="muted small">Or type this key into the app:</p>
+        <code id="secret"></code>
+      </div>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code" required>
+      <button class="primary">Verify</button>
+    </form>
+    <p id="gateErr" class="err" role="alert"></p>
+  </div>
+</section>
+
+<main id="deck" hidden>
+  <header>
+    <button id="home" class="logo mini">ORBIT</button>
+    <input id="search" type="search" placeholder="Search apps  ( / )" aria-label="Search apps">
+    <nav>
+      <button id="addBtn" class="primary">+ Add app</button>
+      <button id="menuBtn" aria-label="More">⋯</button>
+    </nav>
+    <div id="menu" class="glass" hidden>
+      <button data-act="cat">New category</button>
+      <button data-act="export">Download backup</button>
+      <button data-act="import">Restore backup</button>
+      <button data-act="out">Lock now</button>
+      <button data-act="all">Sign out all devices</button>
+    </div>
+  </header>
+  <div id="chips"></div>
+  <div id="dock"></div>
+  <aside id="panel" class="glass" hidden>
+    <div class="phead"><h2 id="ptitle"></h2><button id="pclose" aria-label="Close">✕</button></div>
+    <div id="cards"></div>
+  </aside>
+</main>
+
+<dialog id="editor">
+  <form method="dialog" id="editForm">
+    <h3 id="etitle">Add app</h3>
+    <label>Name<input id="fName" maxlength="80" required></label>
+    <label>Link (starts with https://)<input id="fUrl" type="url" placeholder="https://"></label>
+    <label>Short note<input id="fNote" maxlength="140"></label>
+    <label>Category<select id="fCat"></select></label>
+    <label class="row"><input id="fFav" type="checkbox"> Favourite</label>
+    <div class="actions">
+      <button type="button" id="fDelete" class="danger">Delete</button>
+      <button type="button" id="fCancel">Cancel</button>
+      <button class="primary" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<input id="file" type="file" accept="application/json" hidden>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
